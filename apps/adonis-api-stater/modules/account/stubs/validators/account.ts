@@ -4,7 +4,6 @@ export const updateProfileValidator = vine.create(
   vine.object({
     firstName: vine.string().trim().maxLength(80).optional(),
     lastName: vine.string().trim().maxLength(80).optional(),
-    avatarKey: vine.string().nullable().optional(),
   })
 )
 

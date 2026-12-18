@@ -41,7 +41,7 @@ Plain `add` copies the domain slice to `modules/auth/`:
 |------|------|
 | `service.ts` | `AuthService` |
 | `events.ts` | `EventsList` augmentation |
-| `options.ts` | Token TTLs and reset token byte length |
+| `options.ts` | Session strategy, token TTLs and reset token byte length |
 | `contracts/` | Auth-only ports and DTOs |
 | `module.json` | Manifest |
 
@@ -53,7 +53,7 @@ Optional stubs:
 | `--with-migrations` / `--with-stubs` | `database/migrations/` users, pending email, password resets |
 | `--with-controllers` / `--with-stubs` | `app/controllers/auth_controller.ts` (implies adapters) |
 | `--with-validators` / `--with-stubs` | `app/validators/auth.ts`, Vine rules, `providers/vine_provider.ts` |
-| `--with-adapters` / `--with-stubs` / `--with-controllers` | `app/adapters/` Lucid stores, access-token session, `createAuthService` |
+| `--with-adapters` / `--with-stubs` / `--with-controllers` | `app/adapters/` Lucid stores, cookie and access-token sessions, `createSessionManager`, `createAuthService` |
 | `--with-routes` | `start/routes/auth.ts` plus `start/limiter.ts` |
 | `--with-tests` | `modules/auth/tests/` |
 
@@ -80,6 +80,7 @@ Override options at construction. Don't read env inside the service.
 
 | Option | Default | Purpose |
 |--------|---------|---------|
+| `sessionStrategy` | `'cookie'` | `'cookie'` signs in with the `web` session guard; `'token'` returns an access token from the `api` guard. Used by `createSessionManager` |
 | `verificationTtl` | `'2 Hours'` | Passed to `encryption.encrypt` for email verification |
 | `passwordResetTtl` | `{ hours: 2 }` | Lifetime of a newly requested reset token |
 | `passwordResetValidateTtl` | `{ minutes: 5 }` | Lifetime after `validatePasswordResetToken` rotates the token |
@@ -175,8 +176,9 @@ existing tokens before creating a new one.
 
 ### SessionManager
 
-Controllers pass a per-request implementation. Access-token hosts
-return `{ token, expiresAt }`; cookie hosts may return `{}`.
+Controllers pass a per-request implementation. Cookie sessions return
+`{}`; access tokens return `{ token, expiresAt }`. The login response
+always has `token`, `null` with cookies.
 
 ```ts
 interface SessionManager {
@@ -185,8 +187,25 @@ interface SessionManager {
 }
 ```
 
-The Lucid stub `LucidAccessTokenSession` wraps Adonis access tokens
-on `HttpContext`.
+The adapter stubs ship both, and the controllers get one from
+`createSessionManager(ctx)`:
+
+| Stub | Guard | When |
+|------|-------|------|
+| `WebSession` (default) | `web` session guard, HTTP-only cookie | Browser apps and SPAs |
+| `LucidAccessTokenSession` | `api` access-tokens guard, bearer token | Mobile apps, CLIs, server-to-server |
+
+**Cookie sessions (default).** Needs `@adonisjs/session` with its
+middleware in `start/kernel.ts`, and `default: 'web'` in
+`config/auth.ts`. An SPA on another origin needs CORS
+`credentials: true` and must send requests with credentials.
+
+**Access tokens.** Set `sessionStrategy: 'token'` in
+`modules/auth/options.ts` (or pass it to `createSessionManager`), set
+`default: 'api'` in `config/auth.ts`, and keep
+`static accessTokens = DbAccessTokensProvider.forModel(User)` on the user
+model with its access-tokens migration. Clients send
+`Authorization: Bearer <token>`.
 
 ## Events
 
