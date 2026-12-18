@@ -17,6 +17,12 @@
 - `sessionStrategy` auth option (`'cookie'` by default, or `'token'`).
 - The account delete stub ends the session after closing the account.
 
+### Security
+
+- The `updateProfile` validator stub no longer accepts `avatarKey`. A client
+  could set it to any storage key, and the next avatar change deleted that
+  object. Set avatar keys only from a host upload handler.
+
 ### Fixed
 
 - The `api` provider typed pagination metadata as Lucid's

@@ -79,6 +79,20 @@ test.group('Auth and account HTTP responses', (group) => {
     assert.notProperty(response.body().data, 'emailVerificationToken')
   })
 
+  test('profile update ignores an avatarKey from the client', async ({ client, assert }) => {
+    const { user } = await registerAndLogin(client, 'f@example.com')
+
+    const response = await client
+      .patch('/api/v1/account/profile')
+      .loginAs(user)
+      .json({ firstName: 'Ann', avatarKey: '../secret.txt' })
+
+    response.assertStatus(200)
+    await user.refresh()
+    assert.equal(user.firstName, 'Ann')
+    assert.isNull(user.avatarKey)
+  })
+
   test('endpoints with no payload answer 200 with data null', async ({ client }) => {
     const { user } = await registerAndLogin(client, 'd@example.com')
 

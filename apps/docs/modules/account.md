@@ -92,6 +92,12 @@ deletes the old object through `AvatarStorage.delete`. Then it emits
 The service never accepts an upload. The host uploads the file,
 stores it, and passes the resulting key.
 
+Never take `avatarKey` from the request body. Because the service
+deletes the previous key, a client that can set it could point it at any
+object on the disk and have it deleted on the next change. The
+`updateProfile` validator stub accepts only `firstName` and `lastName`;
+set `avatarKey` from your own upload handler, with a key you generate.
+
 ### replaceEmail
 
 Stages a new address on `pendingEmail`. The current `email` stays
