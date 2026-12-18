@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.0 (2026-12-18)
+
 ### Breaking
 
 - The auth and account controller stubs now sign in with cookie sessions
