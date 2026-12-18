@@ -7,7 +7,7 @@
  * Logout needs named auth middleware from start/kernel.ts.
  */
 import type { HttpContext } from '@adonisjs/core/http'
-import { createAuthService, LucidAccessTokenSession } from '#adapters/auth'
+import { createAuthService, createSessionManager } from '#adapters/auth'
 import { responseCodes } from '#constants/responseCodes'
 import { toPublicUser } from '#modules/contracts/index'
 import {
@@ -37,7 +37,7 @@ export default class AuthController {
 
   async login(ctx: HttpContext) {
     const credentials = await ctx.request.validateUsing(loginValidator)
-    const session = new LucidAccessTokenSession(ctx)
+    const session = createSessionManager(ctx)
     const { user, session: sessionResult } = await auth.loginByEmail(credentials, session)
     return ctx.response.ok(
       await ctx.respond({
@@ -49,7 +49,7 @@ export default class AuthController {
   }
 
   async logout(ctx: HttpContext) {
-    const session = new LucidAccessTokenSession(ctx)
+    const session = createSessionManager(ctx)
     await auth.logout(session)
     return ctx.response.ok(
       await ctx.respond({

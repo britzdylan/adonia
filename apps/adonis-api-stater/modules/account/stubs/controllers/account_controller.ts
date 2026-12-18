@@ -14,6 +14,7 @@ import { toPublicUser } from '#modules/contracts/index'
 import { responseCodes } from '#constants/responseCodes'
 import User from '#models/user'
 import { createInboxService } from '#adapters/notification'
+import { createSessionManager } from '#adapters/auth'
 import {
   updateProfileValidator,
   replaceEmailValidator,
@@ -93,6 +94,7 @@ export default class AccountController {
     const user = ctx.auth.getUserOrFail()
     const { password } = await ctx.request.validateUsing(closeAccountValidator)
     await account.closeAccount(user.id, password)
+    await createSessionManager(ctx).logout()
     return ctx.response.ok(
       await ctx.respond({
         success: true,

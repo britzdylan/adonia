@@ -60,6 +60,7 @@
     "#adapters/lucid_user_store": "./modules/auth/stubs/adapters/lucid_user_store.js",
     "#adapters/lucid_password_reset_store": "./modules/auth/stubs/adapters/lucid_password_reset_store.js",
     "#adapters/lucid_access_token_session": "./modules/auth/stubs/adapters/lucid_access_token_session.js",
+    "#adapters/web_session": "./modules/auth/stubs/adapters/web_session.js",
     "#adapters/account": "./modules/account/stubs/adapters/account.js",
     "#adapters/drive_avatar_storage": "./modules/account/stubs/adapters/drive_avatar_storage.js",
     "#adapters/notification": "./modules/notification/stubs/adapters/notification.js",

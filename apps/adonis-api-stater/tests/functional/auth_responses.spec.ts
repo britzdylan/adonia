@@ -1,6 +1,9 @@
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import db from '@adonisjs/lucid/services/db'
+import type { HttpContext } from '@adonisjs/core/http'
+import User from '#models/user'
+import { createSessionManager, LucidAccessTokenSession, WebSession } from '#adapters/auth'
 
 const password = 'Passw0rdAA'
 
@@ -19,7 +22,8 @@ test.group('Auth and account HTTP responses', (group) => {
     const row = await db.from('users').where('email', email).firstOrFail()
     await client.post('/api/v1/auth/activate').json({ token: row.email_verification_token })
     const login = await client.post('/api/v1/auth/login').json({ email, password })
-    return { register, login, token: login.body().data.token as string }
+    const user = await User.findByOrFail('email', email)
+    return { register, login, user }
   }
 
   test('register and login do not return the verification token', async ({ client, assert }) => {
@@ -33,10 +37,25 @@ test.group('Auth and account HTTP responses', (group) => {
     assert.notProperty(login.body().data.user, 'emailVerificationToken')
   })
 
-  test('GET /user returns the public user, not the Lucid row', async ({ client, assert }) => {
-    const { token } = await registerAndLogin(client, 'b@example.com')
+  test('login keeps a cookie session and returns no token', async ({ client, assert }) => {
+    const { login } = await registerAndLogin(client, 'e@example.com')
 
-    const response = await client.get('/api/v1/user').bearerToken(token)
+    login.assertStatus(200)
+    assert.isNull(login.body().data.token)
+    assert.exists(login.cookie('adonis-session'))
+  })
+
+  test('the session strategy picks the session manager', async ({ assert }) => {
+    const ctx = {} as HttpContext
+    assert.instanceOf(createSessionManager(ctx), WebSession)
+    assert.instanceOf(createSessionManager(ctx, 'cookie'), WebSession)
+    assert.instanceOf(createSessionManager(ctx, 'token'), LucidAccessTokenSession)
+  })
+
+  test('GET /user returns the public user, not the Lucid row', async ({ client, assert }) => {
+    const { user } = await registerAndLogin(client, 'b@example.com')
+
+    const response = await client.get('/api/v1/user').loginAs(user)
 
     response.assertStatus(200)
     const body = JSON.stringify(response.body())
@@ -48,11 +67,11 @@ test.group('Auth and account HTTP responses', (group) => {
   })
 
   test('email change does not return the confirmation token', async ({ client, assert }) => {
-    const { token } = await registerAndLogin(client, 'c@example.com')
+    const { user } = await registerAndLogin(client, 'c@example.com')
 
     const response = await client
       .post('/api/v1/account/email')
-      .bearerToken(token)
+      .loginAs(user)
       .json({ email: 'c2@example.com' })
 
     response.assertStatus(200)
@@ -61,7 +80,7 @@ test.group('Auth and account HTTP responses', (group) => {
   })
 
   test('endpoints with no payload answer 200 with data null', async ({ client }) => {
-    const { token } = await registerAndLogin(client, 'd@example.com')
+    const { user } = await registerAndLogin(client, 'd@example.com')
 
     const forgot = await client
       .post('/api/v1/auth/password/forgot')
@@ -69,7 +88,7 @@ test.group('Auth and account HTTP responses', (group) => {
     forgot.assertStatus(200)
     forgot.assertBodyContains({ success: true, data: null })
 
-    const logout = await client.post('/api/v1/auth/logout').bearerToken(token)
+    const logout = await client.post('/api/v1/auth/logout').loginAs(user)
     logout.assertStatus(200)
     logout.assertBodyContains({ success: true, data: null })
   })

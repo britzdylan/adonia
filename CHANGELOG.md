@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### Breaking
+
+- The auth and account controller stubs now sign in with cookie sessions
+  (the `web` session guard) by default. Login returns `token: null` and sets
+  the session cookie. To keep access tokens, set
+  `sessionStrategy: 'token'` in `modules/auth/options.ts` and
+  `default: 'api'` in `config/auth.ts`.
+
+### Added
+
+- `WebSession` adapter stub and `createSessionManager(ctx, strategy)`, which
+  returns `WebSession` or `LucidAccessTokenSession`.
+- `sessionStrategy` auth option (`'cookie'` by default, or `'token'`).
+- The account delete stub ends the session after closing the account.
+
+### Fixed
+
+- The `api` provider typed pagination metadata as Lucid's
+  `SimplePaginatorMetaKeys` (key names, all strings), which fails to
+  typecheck with `@adonisjs/http-transformers` 2.3.3 and
+  `@adonisjs/lucid` 22.5. It now uses its own `LucidPaginationMetaData`.
+
 ## 0.3.0 (2026-11-20)
 
 ### Breaking
