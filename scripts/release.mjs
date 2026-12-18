@@ -1,7 +1,12 @@
 #!/usr/bin/env node
 /**
- * Bump every workspace package to one version, write CHANGELOG.md,
- * commit, and create an annotated tag. Does not push.
+ * Bump every workspace package to one version, point internal workspace
+ * dependencies at it, sync package-lock.json, write CHANGELOG.md, commit,
+ * and create an annotated tag. Does not push.
+ *
+ * Changelog notes: hand-written bullets under "## Unreleased" are used as
+ * the release notes when present. Otherwise notes are generated from
+ * conventional commit subjects since the last tag.
  *
  *   npm run release -- patch
  *   npm run release -- minor
@@ -16,6 +21,8 @@ import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const changelogPath = join(root, 'CHANGELOG.md')
+const lockfilePath = join(root, 'package-lock.json')
+const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies']
 
 const SKIP_TYPES = new Set(['chore', 'test', 'ci', 'build'])
 const GROUPS = [
@@ -59,9 +66,12 @@ if (dirty && !dryRun) {
 }
 
 const manifests = workspaceManifests()
+const workspaceNames = new Set(manifests.map((file) => readJson(file).name).filter(Boolean))
+const internalBumps = manifests.flatMap((file) => internalDependencyBumps(file, workspaceNames, next))
 const commits = commitsSinceLastTag()
 const changelog = readFileSync(changelogPath, 'utf8')
-const versionBody = mergeNotes(extractUnreleased(changelog), commits)
+const unreleased = extractUnreleased(changelog)
+const versionBody = unreleased || notesFromCommits(commits)
 
 if (!versionBody.trim()) {
   fail(`No changelog notes since ${lastTag() ?? 'the start of history'}`)
@@ -74,6 +84,13 @@ const nextChangelog = replaceUnreleased(changelog, versionSection)
 console.log(`Release ${current} → ${next}`)
 console.log(`Manifests:`)
 for (const file of manifests) console.log(`  ${file.slice(root.length + 1)}`)
+if (internalBumps.length > 0) {
+  console.log(`Internal dependencies:`)
+  for (const bump of internalBumps) {
+    console.log(`  ${bump.file.slice(root.length + 1)}: ${bump.name} ${bump.from} → ${bump.to}`)
+  }
+}
+console.log(`Notes:  ${unreleased ? 'hand-written Unreleased section' : `${commits.length} commit subject(s)`}`)
 console.log('')
 console.log(versionSection.trimEnd())
 console.log('')
@@ -87,12 +104,24 @@ if (dryRun) {
 }
 
 for (const file of manifests) {
-  const text = readFileSync(file, 'utf8')
-  writeFileSync(file, setVersion(text, next))
+  let text = setVersion(readFileSync(file, 'utf8'), next)
+  for (const bump of internalBumps.filter((item) => item.file === file)) {
+    text = setDependencyRange(text, bump)
+  }
+  writeFileSync(file, text)
 }
 writeFileSync(changelogPath, nextChangelog)
 
-git(['add', '--', ...manifests, changelogPath], { stdio: 'inherit' })
+const staged = [...manifests, changelogPath]
+if (existsSync(lockfilePath)) {
+  execFileSync('npm', ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'], {
+    cwd: root,
+    stdio: 'inherit',
+  })
+  staged.push(lockfilePath)
+}
+
+git(['add', '--', ...staged], { stdio: 'inherit' })
 git(['commit', '-m', `chore: release ${tag}`], { stdio: 'inherit' })
 git(['tag', '-a', tag, '-m', tag], { stdio: 'inherit' })
 
@@ -109,6 +138,31 @@ function workspaceManifests() {
     }
   }
   return files
+}
+
+function internalDependencyBumps(file, names, version) {
+  const manifest = readJson(file)
+  const bumps = []
+  for (const field of DEPENDENCY_FIELDS) {
+    for (const [name, range] of Object.entries(manifest[field] ?? {})) {
+      if (!names.has(name)) continue
+      const match = range.match(/^([~^]?)(\d+\.\d+\.\d+)$/)
+      if (!match) continue
+      const to = `${match[1]}${version}`
+      if (to !== range) bumps.push({ file, field, name, from: range, to })
+    }
+  }
+  return bumps
+}
+
+function setDependencyRange(text, bump) {
+  const pattern = new RegExp(`("${escapeRegExp(bump.field)}"\\s*:\\s*\\{[^}]*?"${escapeRegExp(bump.name)}"\\s*:\\s*)"${escapeRegExp(bump.from)}"`)
+  if (!pattern.test(text)) fail(`Could not update ${bump.name} in ${bump.file}`)
+  return text.replace(pattern, `$1"${bump.to}"`)
+}
+
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
 function resolveVersion(currentVersion, arg) {
@@ -148,40 +202,13 @@ function parseCommit(block) {
   return { type, breaking, description: match[3].trim(), body }
 }
 
-function mergeNotes(unreleased, list) {
-  const sections = new Map()
-  const order = []
-
-  function addSection(title, body) {
-    if (!sections.has(title)) {
-      sections.set(title, [])
-      order.push(title)
-    }
-    if (body.trim()) sections.get(title).push(body.trim())
-  }
-
-  if (unreleased) {
-    const chunks = unreleased.split(/^### /m).filter((chunk) => chunk.trim())
-    const preamble = unreleased.startsWith('### ') ? '' : chunks.shift()?.trim() ?? ''
-    if (preamble) addSection('', preamble)
-    for (const chunk of chunks) {
-      const [titleLine, ...rest] = chunk.split('\n')
-      addSection(titleLine.trim(), rest.join('\n'))
-    }
-  }
-
-  for (const group of GROUPS) {
+function notesFromCommits(list) {
+  return GROUPS.map((group) => {
     const items = list.filter(group.test)
-    if (items.length === 0) continue
-    addSection(group.title, items.map((item) => wrapBullet(item.description)).join('\n'))
-  }
-
-  return order
-    .map((title) => {
-      const parts = sections.get(title)
-      const body = parts.every((part) => part.startsWith('- ')) ? parts.join('\n') : parts.join('\n\n')
-      return title ? `### ${title}\n\n${body}` : body
-    })
+    if (items.length === 0) return ''
+    return `### ${group.title}\n\n${items.map((item) => wrapBullet(item.description)).join('\n')}`
+  })
+    .filter(Boolean)
     .join('\n\n')
 }
 

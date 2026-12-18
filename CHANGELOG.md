@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Fixed
+
+- The release script now bumps internal workspace dependencies (such as the
+  starter app's `adonia` range) and syncs `package-lock.json`.
+- Hand-written notes under Unreleased are now the release notes as they are,
+  instead of being merged with generated bullets from commit subjects.
+
 ## 0.4.0 (2026-12-18)
 
 ### Breaking
