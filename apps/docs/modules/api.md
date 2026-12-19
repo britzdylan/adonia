@@ -257,6 +257,12 @@ with `defineCodes` in `app/constants/`.
 | `INVALID_PASSWORD` | 400 | `E_INVALID_PASSWORD` | `account` |
 | `INVALID_TOKEN` | 400 | `E_INVALID_TOKEN` | `auth`, `account` |
 | `PAYLOAD_TOO_LARGE` | 413 | `E_PAYLOAD_TOO_LARGE` | Host uploads |
+| `FILE_UPLOADS_NOT_IN_PLAN` | 403 | `E_FILE_UPLOADS_NOT_IN_PLAN` | Host uploads (the owner's plan has no file uploads) |
+| `FILE_TOO_LARGE` | 413 | `E_FILE_TOO_LARGE` | Host uploads (one file over its limit) |
+| `FILES_TOTAL_TOO_LARGE` | 413 | `E_FILES_TOTAL_TOO_LARGE` | Host uploads (all files of a request over the total limit) |
+| `FILE_TYPE_NOT_ALLOWED` | 415 | `E_FILE_TYPE_NOT_ALLOWED` | Host uploads |
+| `TOO_MANY_FILES` | 400 | `E_TOO_MANY_FILES` | Host uploads |
+| `STORAGE_LIMIT_REACHED` | 429 | `E_STORAGE_LIMIT_REACHED` | Host uploads (the owner's storage is full) |
 | `EMAIL_EXISTS` | 409 | `E_EMAIL_EXISTS` | `account` |
 | `TOO_MANY_ATTEMPTS` | 429 | `E_TOO_MANY_ATTEMPTS` | Host limiter |
 | `TOO_MANY_REQUESTS` | 429 | `E_TOO_MANY_REQUESTS` | Host limiter |

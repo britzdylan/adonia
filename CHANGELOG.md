@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.5.0 (2026-12-19)
+
+### Added
+
+- Upload error codes in the `constants` catalog, for host endpoints that
+  refuse a request because of its files: `E_FILE_UPLOADS_NOT_IN_PLAN` (403),
+  `E_FILE_TOO_LARGE` (413), `E_FILES_TOTAL_TOO_LARGE` (413),
+  `E_FILE_TYPE_NOT_ALLOWED` (415), `E_TOO_MANY_FILES` (400) and
+  `E_STORAGE_LIMIT_REACHED` (429).
+
 ### Fixed
 
 - The release script now bumps internal workspace dependencies (such as the
