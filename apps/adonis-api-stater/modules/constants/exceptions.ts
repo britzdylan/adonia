@@ -9,6 +9,9 @@ import type { StatusCodeEntry } from '#modules/types/constants'
  * - FORBIDDEN — authorization failures
  * - TOO_MANY_ATTEMPTS, TOO_MANY_REQUESTS — rate limiting
  * - PAYLOAD_TOO_LARGE — file upload limits (HTTP 413)
+ * - FILE_UPLOADS_NOT_IN_PLAN, FILE_TOO_LARGE, FILES_TOTAL_TOO_LARGE,
+ *   FILE_TYPE_NOT_ALLOWED, TOO_MANY_FILES, STORAGE_LIMIT_REACHED — host
+ *   endpoints that refuse a request because of its uploaded files
  * - VALIDATION_ERROR — the API exception handler, for Vine messages that are not codes
  */
 export const exceptions = {
@@ -47,6 +50,30 @@ export const exceptions = {
   PAYLOAD_TOO_LARGE: {
     status: 413,
     code: 'E_PAYLOAD_TOO_LARGE',
+  },
+  FILE_UPLOADS_NOT_IN_PLAN: {
+    status: 403,
+    code: 'E_FILE_UPLOADS_NOT_IN_PLAN',
+  },
+  FILE_TOO_LARGE: {
+    status: 413,
+    code: 'E_FILE_TOO_LARGE',
+  },
+  FILES_TOTAL_TOO_LARGE: {
+    status: 413,
+    code: 'E_FILES_TOTAL_TOO_LARGE',
+  },
+  FILE_TYPE_NOT_ALLOWED: {
+    status: 415,
+    code: 'E_FILE_TYPE_NOT_ALLOWED',
+  },
+  TOO_MANY_FILES: {
+    status: 400,
+    code: 'E_TOO_MANY_FILES',
+  },
+  STORAGE_LIMIT_REACHED: {
+    status: 429,
+    code: 'E_STORAGE_LIMIT_REACHED',
   },
   EMAIL_EXISTS: {
     status: 409,
