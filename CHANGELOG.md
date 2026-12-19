@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.5.0 (2026-12-19)
+
 ### Added
 
 - Upload error codes in the `constants` catalog, for host endpoints that
